@@ -49,7 +49,7 @@
     "simplecrawler": "^1.1.9"
   },
   "devDependencies": {
-    "@changesets/changelog-github": "1.0.1",
+    "@changesets/changelog-github": "2.0.0",
     "@changesets/cli": "3.1.0",
     "@cloudfour/eslint-config": "29.0.1",
     "@types/globrex": "0.1.5",
