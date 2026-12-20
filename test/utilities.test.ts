@@ -1,3 +1,8 @@
+import { Buffer } from 'node:buffer';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 import tk from 'timekeeper';
 import { describe, expect, it, test } from 'vitest';
 
@@ -42,6 +47,33 @@ test('makeFileNameFromUrl works as expected', () => {
     'http--example_com-bar-.html',
   );
   /* eslint-enable unicorn/prefer-https -- re-enable for the rest of the file */
+});
+
+test('makeFileNameFromUrl keeps long URLs within filesystem filename limits', async () => {
+  const urlPrefix = `https://example.com/${'long-segment/'.repeat(30)}`;
+  const first = makeFileNameFromUrl(`${urlPrefix}?page=1`, 'csv');
+  const second = makeFileNameFromUrl(`${urlPrefix}?page=2`, 'csv');
+  const unicode = makeFileNameFromUrl(
+    `https://example.com/${'日本語/'.repeat(40)}`,
+    'html',
+  );
+
+  expect(Buffer.byteLength(first)).toBeLessThanOrEqual(255);
+  expect(Buffer.byteLength(second)).toBeLessThanOrEqual(255);
+  expect(Buffer.byteLength(unicode)).toBeLessThanOrEqual(255);
+  expect(first).not.toBe(second);
+  expect(first.endsWith('.csv')).toBe(true);
+  expect(second.endsWith('.csv')).toBe(true);
+  expect(unicode.endsWith('.html')).toBe(true);
+
+  const directory = await mkdtemp(path.join(tmpdir(), 'lighthouse-parade-'));
+  try {
+    await writeFile(path.join(directory, first), 'first');
+    await writeFile(path.join(directory, second), 'second');
+    await writeFile(path.join(directory, unicode), 'unicode');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 describe('countPendingToDisplay', () => {

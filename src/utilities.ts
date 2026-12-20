@@ -1,3 +1,6 @@
+import { Buffer } from 'node:buffer';
+import { createHash } from 'node:crypto';
+
 import sanitize from 'sanitize-filename';
 
 export const isContentTypeHtml = (contentType?: string) =>
@@ -35,7 +38,34 @@ export const countPendingToDisplay = (
 
 type OutputFormat = 'json' | 'html' | 'csv';
 
+const MAX_FILENAME_BYTES = 255;
+
+const truncateToUtf8Bytes = (value: string, maxBytes: number) => {
+  let byteLength = 0;
+  let result = '';
+  for (const char of value) {
+    const charBytes = Buffer.byteLength(char);
+    if (byteLength + charBytes > maxBytes) {
+      break;
+    }
+    result += char;
+    byteLength += charBytes;
+  }
+  return result;
+};
+
 export const makeFileNameFromUrl = (url: string, extension: OutputFormat) => {
   const newUrl = url.replaceAll('.', '_').replaceAll('/', '-');
-  return `${sanitize(newUrl)}.${extension}`;
+  const sanitizedUrl = sanitize(newUrl);
+  const fileName = `${sanitizedUrl}.${extension}`;
+  if (Buffer.byteLength(fileName) <= MAX_FILENAME_BYTES) {
+    return fileName;
+  }
+  const hash = createHash('sha256').update(url).digest('hex').slice(0, 8);
+  const suffix = `-${hash}.${extension}`;
+  const truncatedUrl = truncateToUtf8Bytes(
+    sanitizedUrl,
+    MAX_FILENAME_BYTES - Buffer.byteLength(suffix),
+  );
+  return `${truncatedUrl}${suffix}`;
 };
